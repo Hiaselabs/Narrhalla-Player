@@ -49,6 +49,12 @@ Veranstaltung daher die Setliste exportieren und die Audiodateien griffbereit ha
 Bei jedem Push baut GitHub Actions eine APK und stellt sie unter dem Release `apk-latest` bereit:
 https://github.com/Hiaselabs/Narrhalla-Player/releases/download/apk-latest/narrhalla-player.apk
 
+Der Signaturschlüssel liegt nicht im Repo: Der Workflow erzeugt ihn beim ersten Lauf und legt ihn verschlüsselt im
+Branch `android-signing` ab, das Passwort steht nur im Repository-Secret `ANDROID_KEYSTORE_PASSWORD`. Zu jeder APK gibt es
+eine `.sha256`-Prüfsumme und einen Herkunftsnachweis (`gh attestation verify narrhalla-player.apk -R Hiaselabs/Narrhalla-Player`).
+**Seit 21.12.2026 neuer Schlüssel:** Der alte lag öffentlich im Repo. Wer eine ältere Version hat, exportiert die Setliste,
+deinstalliert die App einmal und installiert die neue.
+
 Die Android-Hülle ist Capacitor (`npm run android:prepare`). Export nutzt dort die Plugins Filesystem und Share.
 Die Analyse (Lieder, Schläge, „1“) steckt in `analysis.js`: spektraler Fluss, Tempo per Autokorrelation, Schlagverfolgung per dynamischer Programmierung, „1“ an Liedanfängen und Schnitten. Sie läuft im Browser in einem Web Worker und auch in Node.
 Die Zählstimmen in `voices/` sind mit espeak-ng und MBROLA (de5, de7, de2, us1, us2) erzeugt; eine eigene Stimme kann in der App aufgenommen werden.

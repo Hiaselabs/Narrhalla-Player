@@ -3,8 +3,10 @@
 // - Versionsnummer (VERSION_CODE, steigt immer) und Versionsname aus APP_VERSION
 // - Mikrofon-Berechtigung (eigene Zählstimme)
 // - Hintergrund-Dienst, damit Wiedergabe und Bluetooth beim Sperren weiterlaufen
-// - Release-Build mit festem Schlüssel aus dem Repo (release.keystore), damit
-//   neue Versionen sich über die alte installieren lassen, ohne Daten zu verlieren
+// - Release-Build mit festem Schlüssel, damit neue Versionen sich über die alte installieren
+//   lassen, ohne Daten zu verlieren. Der Schlüssel liegt NICHT im Repo: Der Workflow erzeugt ihn
+//   beim ersten Lauf, legt ihn verschlüsselt im Branch "android-signing" ab und übergibt ihn über
+//   ANDROID_KEYSTORE_FILE und ANDROID_KEYSTORE_PASSWORD (Repository-Secret).
 import { copyFileSync, readdirSync, rmSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -31,18 +33,20 @@ if (code) {
 if (!gradle.includes('signingConfigs')) {
   gradle = gradle.replace(/buildTypes \{\s*release \{/, `signingConfigs {
         release {
-            storeFile rootProject.file('../release.keystore')
-            storePassword 'narrhalla'
-            keyAlias 'narrhalla'
-            keyPassword 'narrhalla'
-            enableV1Signing true
-            enableV2Signing true
-            enableV3Signing true
+            if (System.getenv('ANDROID_KEYSTORE_FILE')) {
+                storeFile file(System.getenv('ANDROID_KEYSTORE_FILE'))
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias 'narrhalla'
+                keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
         }
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release`);
+            if (System.getenv('ANDROID_KEYSTORE_FILE')) signingConfig signingConfigs.release`);
 }
 writeFileSync(gradleFile, gradle);
 
