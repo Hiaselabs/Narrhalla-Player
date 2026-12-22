@@ -46,8 +46,11 @@ Veranstaltung daher die Setliste exportieren und die Audiodateien griffbereit ha
 
 ## Android-App
 
-Bei jedem Push baut GitHub Actions eine APK und stellt sie unter dem Release `apk-latest` bereit:
-https://github.com/Hiaselabs/Narrhalla-Player/releases/download/apk-latest/narrhalla-player.apk
+Bei jedem Push auf main baut GitHub Actions eine APK und veröffentlicht sie als Release `v1.0.<Build-Nummer>`. Die neueste:
+https://github.com/Hiaselabs/Narrhalla-Player/releases/latest/download/narrhalla-player.apk
+
+Die App fragt beim Start GitHub nach der neuesten Version und zeigt „Version X ist da“. In den Einstellungen gibt es dann
+„Jetzt aktualisieren“ (mit Prüfung von Version und Signatur) und „Im Browser laden“.
 
 Der Signaturschlüssel liegt nicht im Repo: Der Workflow erzeugt ihn beim ersten Lauf und legt ihn verschlüsselt im
 Branch `android-signing` ab, das Passwort steht nur im Repository-Secret `ANDROID_KEYSTORE_PASSWORD`. Zu jeder APK gibt es

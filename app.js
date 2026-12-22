@@ -375,6 +375,87 @@ async function updateBatteryRow() {
   $('batteryBtn').hidden = h.unrestricted;
 }
 
+/* ---------- Update in der Android-App ----------
+ * Fragt GitHub nach dem neuesten Release. „Jetzt aktualisieren“ übernimmt das Plugin „AppUpdate“:
+ * herunterladen, Version und Signatur prüfen, installieren. Im Browser passiert hier nichts. */
+const UPD_REPO = 'Hiaselabs/Narrhalla-Player';
+const upd = { version: '', tag: '', url: '', msg: '', busy: false, failed: false };
+const updNative = (method, opts = {}) => window.Capacitor.nativePromise('AppUpdate', method, opts);
+const updNewer = (a, b) => {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] || 0) - (y[i] || 0);
+    if (d) return d > 0;
+  }
+  return false;
+};
+
+function renderUpdate() {
+  $('updBox').hidden = !upd.version;
+  $('updMsg').textContent = upd.msg;
+  $('updRun').hidden = !upd.url;
+  $('updRun').disabled = upd.busy;
+  $('updRun').textContent = upd.failed ? 'Nochmal versuchen' : 'Jetzt aktualisieren';
+  $('updGo').hidden = !upd.tag;
+  $('updCheck').hidden = !!upd.tag;
+  if (!upd.version) return;
+  updNative('errorLog').then(({ log }) => {
+    $('updLog').textContent = log || '';
+    $('updLogBox').hidden = !log;
+  }).catch(() => {});
+}
+
+async function checkUpdate(manual = false) {
+  if (!isNative()) return;
+  try { upd.version = String((await updNative('version')).version || ''); } catch (e) { return; }
+  if (manual) { upd.msg = 'Frage GitHub …'; renderUpdate(); }
+  let msg;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${UPD_REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    const tag = String(j.tag_name || '').replace(/^v/, '');
+    if (/^[\d.]+$/.test(tag) && updNewer(tag, upd.version)) {
+      upd.tag = tag;
+      upd.url = (j.assets || []).find((a) => a.name === 'narrhalla-player.apk')?.browser_download_url || '';
+      upd.msg = `Version ${tag} ist da (du hast ${upd.version}).`;
+      showBanner('appupdate', `Version ${tag} ist da.`, 'Aktualisieren', openUpdate, 'info');
+    } else msg = `Du hast die neueste Version (${upd.version}).`;
+  } catch (e) {
+    msg = `GitHub nicht erreichbar (${e.message}).`;
+  }
+  if (manual && msg) upd.msg = msg;
+  renderUpdate();
+}
+
+function openUpdate() {
+  if (!$('settingsDlg').open) $('settingsBtn').click();
+  $('updBox').scrollIntoView({ block: 'center' });
+}
+
+function onUpdateEvent({ state: st, msg }) {
+  upd.msg = msg;
+  upd.busy = st === 'progress' || st === 'confirm';
+  upd.failed = st === 'error';
+  if (st === 'done') { upd.tag = upd.url = ''; hideBanner('appupdate'); }
+  renderUpdate();
+}
+
+$('updRun').onclick = async () => {
+  // Beim Installieren beendet Android die App – nie mitten in der Musik
+  if (!audio.paused) { upd.msg = 'Erst die Musik anhalten, dann aktualisieren.'; return renderUpdate(); }
+  upd.busy = true;
+  upd.msg = 'Starte Update …';
+  renderUpdate();
+  try { await updNative('installUpdate', { url: upd.url }); } catch (e) { onUpdateEvent({ state: 'error', msg: String(e.message || e) }); }
+};
+$('updCheck').onclick = () => checkUpdate(true);
+$('updLogCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('updLog').textContent); $('updLogCopy').textContent = 'Kopiert'; } catch (e) { $('updLogCopy').textContent = 'Bitte markieren und kopieren'; }
+  setTimeout(() => { $('updLogCopy').textContent = 'Kopieren'; }, 2000);
+};
+$('updLogClear').onclick = () => updNative('clearErrorLog').then(renderUpdate).catch(() => {});
+
 // Systemsteuerung (Sperrbildschirm, Box-Tasten), wo der Browser es kann
 function updateMediaSession() {
   if (!('mediaSession' in navigator)) return;
@@ -2363,7 +2444,8 @@ function openSettings() {
   $('setKeepLevel').value = s.keepLevel;
   $('setScreenOn').checked = s.screenOn;
   $('iosHint').hidden = !isIOS;
-  $('appVersion').textContent = APP_VERSION;
+  $('appVersion').textContent = upd.version ? `${upd.version} (Oberfläche ${APP_VERSION})` : APP_VERSION;
+  renderUpdate();
   $('lastBackup').textContent = state.lastBackup ? `Letzte Sicherung: ${new Date(state.lastBackup).toLocaleString('de-DE')}` : 'Noch nie gesichert.';
   updateBatteryRow();
   checkWarnings().then(renderSettingsNotices);
@@ -3086,6 +3168,7 @@ function onRemoteAction(a) {
   else if (a === 'replay') replay();
 }
 if (isNative()) {
+  try { window.Capacitor.nativeCallback('AppUpdate', 'addListener', { eventName: 'update' }, (r) => r?.state && onUpdateEvent(r)); } catch (e) { console.warn('Update', e); }
   try { window.Capacitor.nativeCallback('KeepAlive', 'addListener', { eventName: 'action' }, (r) => r?.action && onRemoteAction(r.action)); } catch (e) { console.warn(e); }
   // Android-Zurück: erst offenes Fenster schließen, dann Titelauswahl, dann „Bearbeiten“ zuklappen.
   // Auf dem Hauptbildschirm zweimal Zurück = App in den Hintergrund (Musik läuft weiter), nie hart beenden.
@@ -3266,6 +3349,7 @@ function migrateTrack(t, src = t) {
     }).catch((e) => console.warn('Service Worker', e));
   }
   checkWarnings();
+  checkUpdate();
   // „Speicher dauerhaft“ anfragen – in manchen WebViews antwortet das nie, darum nicht darauf warten
   try { navigator.storage?.persist?.()?.then(() => checkWarnings()).catch(() => {}); } catch (e) { /* egal */ }
 })();

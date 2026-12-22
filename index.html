@@ -355,7 +355,25 @@
         <span id="lastBackup" class="sub"></span>
       </div>
 
-      <p class="sub">Version <span id="appVersion"></span></p>
+      <div class="field box">
+        <b>Version und Updates</b>
+        <p class="sub">Version <span id="appVersion"></span></p>
+        <div id="updBox" hidden>
+          <p id="updMsg" class="sub" aria-live="polite"></p>
+          <div class="row-inline">
+            <button id="updRun" type="button" class="btn" hidden>Jetzt aktualisieren</button>
+            <a id="updGo" class="btn ghost" href="https://github.com/Hiaselabs/Narrhalla-Player/releases/latest" target="_blank" rel="noopener" hidden>Im Browser laden</a>
+            <button id="updCheck" type="button" class="btn ghost">Nach Update suchen</button>
+          </div>
+          <details id="updLogBox" hidden><summary class="sub">Fehlerprotokoll</summary>
+            <pre id="updLog" class="upd-log"></pre>
+            <div class="row-inline">
+              <button id="updLogCopy" type="button" class="btn ghost small">Kopieren</button>
+              <button id="updLogClear" type="button" class="btn ghost small">Leeren</button>
+            </div>
+          </details>
+        </div>
+      </div>
       <div class="dlg-actions sticky"><button class="btn">Fertig</button></div>
     </form>
   </dialog>

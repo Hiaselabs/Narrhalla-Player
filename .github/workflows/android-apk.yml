@@ -43,6 +43,7 @@ jobs:
           # Projekt oder Zweig gebaut wird (das alte Projekt kam bis Build 15, hier begann es wieder bei 1)
           export VERSION_CODE=$(( ($(date +%s) - 1767225600) / 60 ))
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          export VERSION_NAME="1.0.${{ github.run_number }}"
           npm ci
           npm run android:prepare
 
@@ -111,7 +112,22 @@ jobs:
           name: narrhalla-player-apk
           path: narrhalla-player.apk
 
-      - name: Als Release veröffentlichen (fester Download-Link)
+      - name: Release mit Versionsnummer veröffentlichen (danach fragt die App)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="1.0.${{ github.run_number }}"
+          NOTES="Automatisch gebaut aus ${GITHUB_SHA::7}. Einfach über die installierte App drüberinstallieren, Titel, Marker und Einstellungen bleiben erhalten. Wer noch eine Version von vor dem 21.12.2026 hat, exportiert die Setliste, deinstalliert die App einmal und installiert neu (neuer Signaturschlüssel)."
+          if gh release view "v$V" >/dev/null 2>&1; then
+            gh release upload "v$V" narrhalla-player.apk narrhalla-player.apk.sha256 --clobber
+          else
+            gh release create "v$V" narrhalla-player.apk narrhalla-player.apk.sha256 --target "$GITHUB_SHA" \
+              --title "Narrhalla Player $V" --notes "$NOTES" --latest
+          fi
+
+      # Alte Adresse weiter bedienen, damit bestehende Links die neueste Version liefern
+      - name: Alten Download-Link aktualisieren
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

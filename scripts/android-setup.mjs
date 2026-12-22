@@ -1,6 +1,6 @@
 // Passt das von Capacitor erzeugte Android-Projekt an:
 // - Narrhalla-Icon statt Capacitor-Standard
-// - Versionsnummer (VERSION_CODE, steigt immer) und Versionsname aus APP_VERSION
+// - Versionsnummer (VERSION_CODE, steigt immer) und Versionsname (VERSION_NAME = 1.0.<Build-Nummer>, sonst APP_VERSION)
 // - Mikrofon-Berechtigung (eigene Zählstimme)
 // - Hintergrund-Dienst, damit Wiedergabe und Bluetooth beim Sperren weiterlaufen
 // - Release-Build mit festem Schlüssel, damit neue Versionen sich über die alte installieren
@@ -23,7 +23,7 @@ let gradle = readFileSync(gradleFile, 'utf8');
 
 // versionCode muss bei jedem Update größer werden, sonst verweigert Android die Installation
 const code = process.env.VERSION_CODE || process.env.BUILD_NUMBER;
-const appVersion = (readFileSync('app.js', 'utf8').match(/APP_VERSION = '([^']+)'/) || [])[1] || '0.0.0';
+const appVersion = process.env.VERSION_NAME || (readFileSync('app.js', 'utf8').match(/APP_VERSION = '([^']+)'/) || [])[1] || '0.0.0';
 if (code) {
   gradle = gradle
     .replace(/versionCode \d+/, `versionCode ${code}`)
@@ -58,6 +58,7 @@ for (const perm of [
   'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
   'android.permission.WAKE_LOCK', 'android.permission.POST_NOTIFICATIONS',
   'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+  'android.permission.REQUEST_INSTALL_PACKAGES', // Update in der App
 ]) {
   if (!manifest.includes(perm)) manifest = manifest.replace('</manifest>', `    <uses-permission android:name="${perm}" />\n</manifest>`);
 }

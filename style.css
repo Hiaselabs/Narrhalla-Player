@@ -468,3 +468,7 @@ body.has-mini .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
 .abtn.mark svg { color: #ffd23f; }
 
 .seg button { min-height: 36px; }
+
+/* ---------- Update in der App ---------- */
+a.btn { text-decoration: none; }
+.upd-log { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; font-size: 12px; margin: 8px 0; padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }

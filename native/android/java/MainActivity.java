@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(KeepAlivePlugin.class);
+        registerPlugin(UpdatePlugin.class);
         super.onCreate(savedInstanceState);
         // Hintergrund hinter Status- und Navigationsleiste dunkel wie die App, helle Symbole
         getWindow().getDecorView().setBackgroundColor(0xFF1B1B22);
