@@ -61,3 +61,7 @@ deinstalliert die App einmal und installiert die neue.
 Die Android-Hülle ist Capacitor (`npm run android:prepare`). Export nutzt dort die Plugins Filesystem und Share.
 Die Analyse (Lieder, Schläge, „1“) steckt in `analysis.js`: spektraler Fluss, Tempo per Autokorrelation, Schlagverfolgung per dynamischer Programmierung, „1“ an Liedanfängen und Schnitten. Sie läuft im Browser in einem Web Worker und auch in Node.
 Die Zählstimmen in `voices/` sind mit espeak-ng und MBROLA (de5, de7, de2, us1, us2) erzeugt; eine eigene Stimme kann in der App aufgenommen werden. Neu erzeugen: Workflow „Zählstimmen neu erzeugen“; `scripts/stimmen.py` prüft vor jedem Build, ob jedes Wort vollständig ist.
+
+## Lizenz
+
+Der Code steht unter der [MIT-Lizenz](LICENSE). Ausgenommen sind die Zählstimmen in `voices/`: Sie sind mit MBROLA-Stimmen erzeugt, und deren Bedingungen erlauben in der Regel nur nichtkommerzielle Nutzung.
