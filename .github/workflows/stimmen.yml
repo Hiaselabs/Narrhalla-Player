@@ -1,0 +1,28 @@
+name: Zählstimmen neu erzeugen
+# Nur von Hand oder wenn sich das Skript ändert. Schreibt voices/ direkt auf main.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/stimmen.py']
+
+permissions:
+  contents: write
+
+jobs:
+  stimmen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sprachausgabe installieren
+        run: |
+          sudo add-apt-repository -y multiverse
+          sudo apt-get update -q
+          sudo apt-get install -y -q espeak-ng mbrola mbrola-de2 mbrola-de5 mbrola-de7 mbrola-us1 mbrola-us2 ffmpeg
+      - run: python3 scripts/stimmen.py erzeugen
+      - name: Auf main ablegen
+        run: |
+          git add voices
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Zählstimmen neu erzeugt"
+          git push -q origin HEAD:main
