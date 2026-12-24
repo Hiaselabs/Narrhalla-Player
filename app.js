@@ -226,7 +226,8 @@ let audioCtx;
 let gainNode;
 function ctx() {
   audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
+  // auch „interrupted“ (Anruf, andere App hatte den Ton) wieder aufwecken
+  if (audioCtx.state !== 'running' && audioCtx.state !== 'closed') audioCtx.resume().catch(() => {});
   return audioCtx;
 }
 // Lautstärke über einen GainNode, weil iOS audio.volume ignoriert.
@@ -1294,7 +1295,16 @@ function loadScript(src) {
   });
 }
 
+// Fehlt die eigene Aufnahme (z. B. nach einer Neuinstallation), mit der Standardstimme weiterzählen statt nur zu klicken
 async function loadCountSounds(id = state.settings.voice) {
+  if (id === 'own' && !voiceCache.has('own') && !(await getHi('voice:own').catch(() => null))) {
+    state.ownVoice = false;
+    state.settings.voice = id = DEFAULT_SETTINGS.voice;
+    save();
+    renderVoiceSelects();
+    toast('Deine eigene Stimme ist nicht mehr da – es zählt „Deutsch – Frau“. Neu aufnehmen: ⚙ → Mitzählen', 6000);
+  }
+
   if (voiceCache.has(id)) return (countBuffers = voiceCache.get(id));
   let buffers;
   if (id === 'own') {
@@ -1353,6 +1363,11 @@ async function testVoice() {
   if (mode === 'off') state.settings.countMode = 'voice';
   for (let i = 0; i < 8; i++) playCount(i + 1, c.currentTime + 0.1 + i * 0.5);
   state.settings.countMode = mode;
+  setTimeout(() => {
+    if (c.state !== 'running') toast(`Ton ist blockiert (${c.state}) – App ganz schließen und neu öffnen`, 6000);
+    else if (!state.settings.countVolume) toast('Mitzählen ist auf stumm – Regler 🔉 nach rechts schieben', 5000);
+    else if (mode === 'off') toast('Klappt. Beim Titel bei „Mitzählen“ noch auf „Stimme“ tippen, sonst zählt sie nicht mit', 6000);
+  }, 600);
 }
 
 /* Eigene Stimme: 10 s aufnehmen, an den Pausen in 8 Wörter schneiden */
@@ -2948,6 +2963,39 @@ function setZoom(dir) {
 /* ---------- Export / Import der Setliste ---------- */
 const isNative = () => !!window.Capacitor?.isNativePlatform?.();
 
+// Eigene Zählstimme für die Sicherung: 16 Bit als Base64
+function packVoice(x) {
+  const b = new Uint8Array(x.length * 2), v = new DataView(b.buffer);
+  for (let i = 0; i < x.length; i++) v.setInt16(i * 2, Math.round(clamp(x[i], -1, 1) * 32767), true);
+  let s = '';
+  for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192));
+  return btoa(s);
+}
+function unpackVoice(str) {
+  const bin = atob(str), b = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  const v = new DataView(b.buffer), x = new Float32Array(b.length >> 1);
+  for (let i = 0; i < x.length; i++) x[i] = v.getInt16(i * 2, true) / 32767;
+  return x;
+}
+async function importVoiceAndSettings(data) {
+  if (data.ownVoice?.parts?.length === 8 && data.ownVoice.sr > 0) {
+    try {
+      await putHi('voice:own', { sr: data.ownVoice.sr, parts: data.ownVoice.parts.map(unpackVoice) });
+      voiceCache.delete('own');
+      state.ownVoice = true;
+    } catch (e) { console.warn('Eigene Stimme', e); }
+  }
+  for (const [k, def] of Object.entries(DEFAULT_SETTINGS)) {
+    if (typeof data.settings?.[k] === typeof def) state.settings[k] = data.settings[k];
+  }
+  if (!VOICES.some((v) => v.id === state.settings.voice)) state.settings.voice = DEFAULT_SETTINGS.voice;
+  if (!['off', 'voice', 'click'].includes(state.settings.countMode)) state.settings.countMode = 'off';
+  if (!ZOOMS.includes(state.settings.zoom)) state.settings.zoom = 8;
+  renderVoiceSelects();
+  if (state.settings.countMode === 'voice') loadCountSounds().catch((e) => toast(e.message, 3000));
+}
+
 async function exportSet() {
   const data = {
     app: 'narrhalla-player',
@@ -2959,6 +3007,8 @@ async function exportSet() {
     settings: state.settings,
     tracks: state.tracks.map(({ peaks, id, ...rest }) => rest),
   };
+  const own = await getHi('voice:own').catch(() => null);
+  if (own) data.ownVoice = { sr: own.sr, parts: own.parts.map(packVoice) };
   const json = JSON.stringify(data);
   const name = `narrhalla-sicherung-${new Date().toISOString().slice(0, 10)}.json`;
   const done = () => {
@@ -3041,6 +3091,7 @@ async function importSet(file) {
     if (have) Object.assign(have, l);
     else state.colorLabels.push(l);
   }
+  await importVoiceAndSettings(data);
   const order = [];
   for (const { src, t } of pairs) {
     snapshot(t, 'Sicherung geladen');
@@ -3133,7 +3184,12 @@ function setCountMode(v) {
   state.settings.countMode = v;
   save();
   if (v === 'voice') loadCountSounds().catch((e) => toast(e.message || 'Stimme nicht verfügbar', 3000));
-  if (v !== 'off') ensureGraph();
+  if (v !== 'off') {
+    ensureGraph();
+    const t = current();
+    if (t && !hasBeats(t)) toast('Bei diesem Titel ist noch kein Takt erkannt – „Bearbeiten“ → „Takt neu erkennen“', 5000);
+    else if (!state.settings.countVolume) toast('Mitzählen ist auf stumm – Regler 🔉 nach rechts schieben', 5000);
+  }
   resetCountSchedule();
   renderTempo();
 }
@@ -3153,7 +3209,7 @@ window.addEventListener('pointerdown', firstTouch, true);
 window.addEventListener('keydown', firstTouch, true);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  if (audioCtx?.state === 'suspended') audioCtx.resume();
+  if (audioCtx) ctx();
   if (keepActive() && keepEl?.paused) keepEl.play().catch(() => {});
   if (state.settings.screenOn) updateScreenOn();
   checkWarnings();
