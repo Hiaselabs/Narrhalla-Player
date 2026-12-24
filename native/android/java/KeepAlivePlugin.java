@@ -2,6 +2,8 @@ package de.narrhalla.player;
 
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
@@ -72,6 +74,19 @@ public class KeepAlivePlugin extends Plugin {
             else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             call.resolve();
         });
+    }
+
+    /** Medienlautstärke und verbundene Bluetooth-Box – hilft, wenn man nichts hört. */
+    @PluginMethod
+    public void output(PluginCall call) {
+        AudioManager am = (AudioManager) getContext().getSystemService(android.content.Context.AUDIO_SERVICE);
+        JSObject ret = new JSObject();
+        ret.put("volume", am.getStreamVolume(AudioManager.STREAM_MUSIC));
+        ret.put("max", am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            if (d.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) ret.put("bluetooth", String.valueOf(d.getProductName()));
+        }
+        call.resolve(ret);
     }
 
     @PluginMethod

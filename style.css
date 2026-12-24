@@ -472,3 +472,14 @@ body.has-mini .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
 /* ---------- Update in der App ---------- */
 a.btn { text-decoration: none; }
 .upd-log { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; font-size: 12px; margin: 8px 0; padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+
+/* ---------- Probe der Zählstimme ---------- */
+.btn:active { transform: scale(.96); filter: brightness(1.35); }
+.btn.playing { background: var(--accent); border-color: var(--accent); color: #111; }
+.dlg, .field, .row-inline { min-width: 0; }
+.field .sel { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.probe-bar { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.probe-bar i { font-style: normal; font-weight: 700; text-align: center; padding: 6px 0; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
+.probe-bar i.on { background: var(--accent); border-color: var(--accent); color: #111; }
+.probe-msg { min-height: 1.4em; margin: 0; }
+.probe-msg.bad { color: var(--danger); }

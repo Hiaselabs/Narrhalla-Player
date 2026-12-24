@@ -94,6 +94,8 @@ function fmt(sec, tenths = false) {
 let toastTimer;
 function toast(msg, ms = 2200, action = null) {
   const box = $('toast');
+  // Offene Dialoge liegen über allem, darum den Hinweis hineinhängen – sonst ist er unsichtbar
+  ([...document.querySelectorAll('dialog[open]')].pop() || document.body).append(box);
   $('toastText').textContent = msg;
   const btn = $('toastAction');
   if (action) {
@@ -1336,6 +1338,7 @@ async function setVoice(id) {
     $('recordDlg').showModal();
     return;
   }
+  probeStop();
   state.settings.voice = id;
   save();
   renderVoiceSelects();
@@ -1353,21 +1356,117 @@ function renderVoiceSelects() {
   $('countVol').value = state.settings.countVolume;
 }
 
-async function testVoice() {
-  ensureGraph();
-  try {
-    if (state.settings.countMode !== 'click') await loadCountSounds();
-  } catch (e) { return toast(e.message, 3000); }
+/* Probe: zählt einmal bis 8 und zeigt dabei, was passiert. Kommt kein Ton, steht der Grund da. */
+let probe = null; // {stop: [Funktionen], timers: []}
+
+function probeShow(msg, bad = false) {
+  $('probeMsg').textContent = msg;
+  $('probeMsg').classList.toggle('bad', bad);
+}
+function probeLight(n) {
+  [...$('probeBar').children].forEach((c, i) => c.classList.toggle('on', i === n - 1));
+}
+function probeStop(msg = '') {
+  if (!probe) return;
+  probe.timers.forEach(clearTimeout);
+  probe.stop.forEach((f) => { try { f(); } catch (e) { /* schon zu Ende */ } });
+  probe = null;
+  probeLight(0);
+  const b = $('testVoiceBtn');
+  b.textContent = '▶ Probe';
+  b.classList.remove('playing');
+  b.setAttribute('aria-pressed', 'false');
+  probeShow(msg);
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Läuft die Tonausgabe wirklich? „running“ allein reicht nicht, die Uhr muss weitergehen.
+async function audioRuns() {
   const c = ctx();
-  const mode = state.settings.countMode;
-  if (mode === 'off') state.settings.countMode = 'voice';
-  for (let i = 0; i < 8; i++) playCount(i + 1, c.currentTime + 0.1 + i * 0.5);
-  state.settings.countMode = mode;
-  setTimeout(() => {
-    if (c.state !== 'running') toast(`Ton ist blockiert (${c.state}) – App ganz schließen und neu öffnen`, 6000);
-    else if (!state.settings.countVolume) toast('Mitzählen ist auf stumm – Regler 🔉 nach rechts schieben', 5000);
-    else if (mode === 'off') toast('Klappt. Beim Titel bei „Mitzählen“ noch auf „Stimme“ tippen, sonst zählt sie nicht mit', 6000);
-  }, 600);
+  for (let n = 0; n < 12; n++) {
+    const t0 = c.currentTime;
+    await wait(100);
+    if (c.state === 'running' && c.currentTime > t0) return true;
+    if (c.state !== 'running') c.resume().catch(() => {});
+  }
+  return false;
+}
+
+async function outputHint() {
+  if (!isNative()) return '';
+  try {
+    const o = await native('output');
+    if (o.volume === 0) return 'Die Medienlautstärke am Handy steht auf 0. Bitte lauter stellen.';
+    const where = o.bluetooth ? `Der Ton geht an „${o.bluetooth}“.` : 'Der Ton kommt aus dem Handy.';
+    return `${where} Medienlautstärke: ${Math.round(o.volume / o.max * 100)} %.`;
+  } catch (e) { return ''; }
+}
+const logNative = (msg) => { if (isNative()) updNative('log', { msg }).catch(() => {}); };
+
+async function testVoice() {
+  if (probe) return probeStop('Gestoppt.');
+  const me = probe = { stop: [], timers: [] };
+  const b = $('testVoiceBtn');
+  b.textContent = '■ Stopp';
+  b.classList.add('playing');
+  b.setAttribute('aria-pressed', 'true');
+  probeShow('Lade Stimme …');
+  ensureGraph();
+  let buffers;
+  try {
+    buffers = await Promise.race([loadCountSounds(), wait(6000).then(() => { throw new Error('Zeit überschritten'); })]);
+  } catch (e) {
+    if (probe !== me) return;
+    logNative('Probe: Stimme lädt nicht: ' + (e.message || e));
+    return probeStop('') ?? probeShow(`Stimme lässt sich nicht laden (${e.message || e}).`, true);
+  }
+  if (probe !== me) return;
+  const vol = Math.max(0.5, state.settings.countVolume); // die Probe soll man immer hören
+  const gap = 0.6;
+  const web = await audioRuns();
+  if (probe !== me) return;
+  let extra = '';
+  if (web) {
+    const c = ctx();
+    const g = c.createGain();
+    g.gain.value = vol;
+    g.connect(c.destination);
+    const t0 = c.currentTime + 0.1;
+    buffers.forEach((buf, i) => {
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.connect(g);
+      src.start(t0 + i * gap);
+      me.stop.push(() => src.stop());
+    });
+    me.stop.push(() => g.disconnect());
+  } else {
+    // Die Tonausgabe hängt: Wörter einzeln über normale Audio-Elemente abspielen
+    logNative(`Probe: Tonausgabe steht (${audioCtx.state}, ${audioCtx.currentTime.toFixed(2)} s)`);
+    const uris = window.COUNT_VOICES?.[state.settings.voice];
+    if (!uris) return probeStop('') ?? probeShow('Die Tonausgabe hängt. Bitte die App ganz schließen und neu öffnen.', true);
+    extra = 'Die Tonausgabe der App hängt – bitte die App ganz schließen und neu öffnen, sonst zählt sie bei der Musik nicht mit.';
+    uris.forEach((u, i) => {
+      const a = new Audio(u);
+      a.volume = Math.min(1, vol);
+      me.timers.push(setTimeout(() => a.play().catch((e) => { extra = `Android spielt nichts ab (${e.message}).`; logNative('Probe: ' + extra); }), 100 + i * gap * 1000));
+      me.stop.push(() => a.pause());
+    });
+  }
+  probeShow('🔊 Zählt …');
+  for (let i = 0; i < 8; i++) me.timers.push(setTimeout(() => probeLight(i + 1), 100 + i * gap * 1000));
+  const hint = await outputHint();
+  if (probe !== me) return;
+  if (hint) probeShow('🔊 Zählt … ' + hint);
+  me.timers.push(setTimeout(() => {
+    const quiet = !state.settings.countVolume;
+    const off = state.settings.countMode !== 'voice';
+    probeStop('');
+    if (extra) return probeShow(extra, true);
+    probeShow(['Fertig.', hint,
+      quiet ? 'Im Player steht der Regler 🔉 bei „Mitzählen“ auf stumm.' : '',
+      off ? 'Damit sie bei der Musik mitzählt, im Player bei „Mitzählen“ auf „Stimme“ tippen.' : ''].filter(Boolean).join(' '), quiet);
+  }, 8 * gap * 1000 + 300));
 }
 
 /* Eigene Stimme: 10 s aufnehmen, an den Pausen in 8 Wörter schneiden */
@@ -1424,7 +1523,7 @@ async function recordVoice() {
   voiceCache.delete('own');
   state.ownVoice = true;
   await setVoice('own');
-  status.textContent = 'Gespeichert ✓ – deine Stimme zählt jetzt mit.';
+  status.textContent = 'Gespeichert ✓ – du hörst sie jetzt zur Probe.';
   testVoice();
 }
 
@@ -2445,7 +2544,13 @@ function openMarkerDialog(m, fresh = false) {
   dlg.showModal();
 }
 
+document.addEventListener('close', (e) => {
+  if (e.target.contains?.($('toast'))) document.body.append($('toast'));
+  if (e.target.id === 'settingsDlg') probeStop();
+}, true);
+
 function openSettings() {
+  probeShow('');
   const s = state.settings;
   $('setScrubAudio').checked = s.scrubAudio;
   $('setMarkerPlay').checked = s.markerPlay;

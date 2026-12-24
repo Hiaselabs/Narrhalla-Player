@@ -47,6 +47,13 @@ public class UpdatePlugin extends Plugin {
         call.resolve(new JSObject().put("log", updater.readLog()));
     }
 
+    /** Fehler der Oberfläche ins Protokoll auf dem Handy schreiben. */
+    @PluginMethod
+    public void log(PluginCall call) {
+        updater.log(call.getString("msg", ""));
+        call.resolve();
+    }
+
     @PluginMethod
     public void clearErrorLog(PluginCall call) {
         updater.clearLog();
