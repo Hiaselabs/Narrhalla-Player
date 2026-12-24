@@ -1,20 +1,25 @@
 /* Service Worker: macht die App offline nutzbar.
  * Erst aus dem Netz laden (damit Updates sofort und vollständig ankommen),
  * ohne Netz aus dem Zwischenspeicher. Bei Änderungen die Versionsnummer erhöhen. */
-const CACHE = 'narrhalla-v16';
+const CACHE = 'narrhalla-v17';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'analysis.js', 'manifest.webmanifest',
   'voices/de-frau.js', 'voices/de-frau2.js', 'voices/de-mann.js', 'voices/en-frau.js', 'voices/en-mann.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE)
-    .then((c) => Promise.all(FILES.map((f) => fetch(f, { cache: 'reload' }).then((r) => { if (r.ok) return c.put(f, r); }))))
+    // Fehlt eine Datei, schlägt das Update fehl und die bisherige Offline-Version bleibt in Betrieb
+    .then((c) => Promise.all(FILES.map((f) => fetch(f, { cache: 'reload' }).then((r) => {
+      if (!r.ok) throw new Error(`${f}: ${r.status}`);
+      return c.put(f, r);
+    }))))
     .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
+  // Nur eigene alte Speicher löschen: Alle Hiaselabs-Seiten teilen sich dieselbe Adresse
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('narrhalla-') && k !== CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
