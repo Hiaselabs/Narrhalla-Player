@@ -36,6 +36,12 @@ public class UpdatePlugin extends Plugin {
         call.resolve(new JSObject().put("version", updater.version()));
     }
 
+    /** Warnung, falls sich die Version nicht über die installierte App installieren lässt, sonst "". */
+    @PluginMethod
+    public void updateWarning(PluginCall call) {
+        call.resolve(new JSObject().put("text", updater.updateWarning(call.getString("body", ""), call.getString("version", ""))));
+    }
+
     @PluginMethod
     public void installUpdate(PluginCall call) {
         updater.installUpdate(call.getString("url"));

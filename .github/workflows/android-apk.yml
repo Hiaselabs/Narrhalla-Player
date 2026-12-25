@@ -111,8 +111,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          NL=$'\n'
           V="1.0.${{ github.run_number }}"
-          NOTES="Automatisch gebaut aus ${GITHUB_SHA::7}. Einfach über die installierte App drüberinstallieren, Titel, Marker und Einstellungen bleiben erhalten. Wer noch eine Version von vor dem 21.12.2026 hat, exportiert die Setliste, deinstalliert die App einmal und installiert neu (neuer Signaturschlüssel)."
+          NOTES="Automatisch gebaut aus ${GITHUB_SHA::7}. Einfach über die installierte App drüberinstallieren, Titel, Marker und Einstellungen bleiben erhalten. Wer noch eine Version von vor dem 21.12.2026 hat, exportiert die Setliste, deinstalliert die App einmal und installiert neu (neuer Signaturschlüssel).${NL}${NL}Passt über installierte Apps mit Schlüssel (SHA-256): 26f98f7529feb4ea36b82194ddb8c29e6e69405e020d0a4d697831b661130e14"
           if gh release view "v$V" >/dev/null 2>&1; then
             gh release upload "v$V" narrhalla-player.apk narrhalla-player.apk.sha256 --clobber
           else

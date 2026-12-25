@@ -399,6 +399,7 @@ function renderUpdate() {
   $('updRun').hidden = !upd.url;
   $('updRun').disabled = upd.busy;
   $('updRun').textContent = upd.failed ? 'Nochmal versuchen' : 'Jetzt aktualisieren';
+  $('updSave').hidden = !upd.warn;
   $('updGo').hidden = !upd.tag;
   $('updCheck').hidden = !!upd.tag;
   if (!upd.version) return;
@@ -421,8 +422,13 @@ async function checkUpdate(manual = false) {
     if (/^[\d.]+$/.test(tag) && updNewer(tag, upd.version)) {
       upd.tag = tag;
       upd.url = (j.assets || []).find((a) => a.name === 'narrhalla-player.apk')?.browser_download_url || '';
-      upd.msg = `Version ${tag} ist da (du hast ${upd.version}).`;
-      showBanner('appupdate', `Version ${tag} ist da.`, 'Aktualisieren', openUpdate, 'info');
+      let warn = '';
+      try { warn = (await updNative('updateWarning', { body: String(j.body || ''), version: tag })).text || ''; } catch (e) { /* ältere App-Hülle */ }
+      upd.warn = !!warn;
+      if (warn) upd.url = '';
+      upd.msg = warn || `Version ${tag} ist da (du hast ${upd.version}). Titel, Marker und Einstellungen bleiben erhalten.`;
+      if (warn) showBanner('appupdate', `Version ${tag} ist da. Achtung, erst sichern!`, 'Ansehen', openUpdate, 'error');
+      else showBanner('appupdate', `Version ${tag} ist da.`, 'Aktualisieren', openUpdate, 'info');
     } else msg = `Du hast die neueste Version (${upd.version}).`;
   } catch (e) {
     msg = `GitHub nicht erreichbar (${e.message}).`;
@@ -453,6 +459,7 @@ $('updRun').onclick = async () => {
   try { await updNative('installUpdate', { url: upd.url }); } catch (e) { onUpdateEvent({ state: 'error', msg: String(e.message || e) }); }
 };
 $('updCheck').onclick = () => checkUpdate(true);
+$('updSave').onclick = () => exportSet();
 $('updLogCopy').onclick = async () => {
   try { await navigator.clipboard.writeText($('updLog').textContent); $('updLogCopy').textContent = 'Kopiert'; } catch (e) { $('updLogCopy').textContent = 'Bitte markieren und kopieren'; }
   setTimeout(() => { $('updLogCopy').textContent = 'Kopieren'; }, 2000);
