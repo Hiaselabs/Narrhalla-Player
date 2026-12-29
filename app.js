@@ -425,10 +425,8 @@ async function checkUpdate(manual = false) {
       let warn = '';
       try { warn = (await updNative('updateWarning', { body: String(j.body || ''), version: tag })).text || ''; } catch (e) { /* ältere App-Hülle */ }
       upd.warn = !!warn;
-      if (warn) upd.url = '';
       upd.msg = warn || `Version ${tag} ist da (du hast ${upd.version}). Titel, Marker und Einstellungen bleiben erhalten.`;
-      if (warn) showBanner('appupdate', `Version ${tag} ist da. Achtung, erst sichern!`, 'Ansehen', openUpdate, 'error');
-      else showBanner('appupdate', `Version ${tag} ist da.`, 'Aktualisieren', openUpdate, 'info');
+      showBanner('appupdate', `Version ${tag} ist da.`, warn ? 'Ansehen' : 'Aktualisieren', openUpdate, 'info');
     } else msg = `Du hast die neueste Version (${upd.version}).`;
   } catch (e) {
     msg = `GitHub nicht erreichbar (${e.message}).`;
@@ -446,6 +444,7 @@ function onUpdateEvent({ state: st, msg }) {
   upd.msg = msg;
   upd.busy = st === 'progress' || st === 'confirm';
   upd.failed = st === 'error';
+  if (upd.failed && /anderen Schlüssel/.test(msg)) upd.warn = true; // jetzt ist es geprüft: Sicherung anbieten
   if (st === 'done') { upd.tag = upd.url = ''; hideBanner('appupdate'); }
   renderUpdate();
 }
