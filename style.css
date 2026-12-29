@@ -444,10 +444,11 @@ body.has-mini .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
     padding: 6px 10px 12px;
   }
   .deck > .now { grid-column: 1; grid-row: 1; margin-bottom: 6px; }
-  .deck > .wave-wrap { grid-column: 1; grid-row: 2 / span 4; }
+  .deck > .wave-wrap { grid-column: 1; grid-row: 2 / span 5; }
   .deck > .transport { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
   .deck > .actions { grid-column: 2; grid-row: 3; margin-top: 6px; }
   .deck > .count-row { grid-column: 2; grid-row: 4; margin-top: 6px; padding: 6px 10px; }
+  .deck > .speed-row { grid-row: 5; }
   .deck > .markers, .deck > .edit-details, .deck > .empty-state { grid-column: 1 / -1; }
   .zoom { height: max(130px, calc(100vh - 230px)); }
   .wave { height: 32px; }
@@ -483,3 +484,78 @@ a.btn { text-decoration: none; }
 .probe-bar i.on { background: var(--accent); border-color: var(--accent); color: #111; }
 .probe-msg { min-height: 1.4em; margin: 0; }
 .probe-msg.bad { color: var(--danger); }
+
+/* ---------- Langsamer üben ---------- */
+.speed-tag {
+  display: inline-block; margin-top: 2px; padding: 1px 8px; border-radius: 999px;
+  background: var(--accent); color: #111; font-size: 12px; font-weight: 800;
+}
+.speed-row .seg button { min-width: 0; padding: 6px 10px; }
+
+/* ---------- Fokusmodus: nur Musik-Leiste, Zählzeit und Abspielen ---------- */
+.focus-exit { display: none; }
+body.focus { overflow: hidden; }
+body.focus .topbar, body.focus .banners, body.focus .count-row, body.focus .markers,
+body.focus .edit-details, body.focus .empty-state, body.focus .mini-bar { display: none !important; }
+body.focus .layout { display: block; height: 100vh; height: 100dvh; }
+@media (min-width: 1001px) {
+  body.focus .sidebar, body.focus .tracks { display: none; }
+}
+body.focus .deck {
+  display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; border: 0;
+  padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+}
+body.focus .now { margin-bottom: 8px; flex: none; }
+body.focus .focus-exit {
+  display: flex; align-items: center; justify-content: center; flex: none; align-self: flex-start;
+  width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+}
+body.focus .count-box { min-width: 84px; height: 84px; }
+body.focus .count-num { font-size: 48px; }
+body.focus .wave-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0; }
+body.focus .zoom { flex: 1 1 0; height: auto; min-height: 140px; }
+body.focus .wave { flex: none; height: 44px; }
+body.focus .transport { flex: none; max-width: 560px; margin-top: 10px; }
+body.focus .tbtn { max-width: 88px; min-height: 64px; }
+body.focus .tbtn svg { width: 30px; height: 30px; }
+body.focus .tbtn.big { width: 84px; height: 84px; }
+body.focus .tbtn.big svg { width: 42px; height: 42px; }
+body.focus .actions { flex: none; max-width: 560px; width: 100%; margin: 8px auto 0; }
+
+/* Fokusmodus quer: links groß die Musik, rechts die Knöpfe (wie Lexis, nur mit Zählzeit) */
+@media (orientation: landscape) and (max-height: 700px) {
+  body.focus .deck {
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(190px, 26vw, 250px);
+    grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 0; align-items: stretch;
+  }
+  body.focus .deck > .now { grid-column: 1; grid-row: 1; margin-bottom: 6px; }
+  body.focus .deck > .wave-wrap { grid-column: 1; grid-row: 2 / span 2; }
+  body.focus .deck > .transport {
+    grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; max-width: none; width: 100%;
+    grid-template-columns: 1fr 1fr; grid-template-areas: "p p" "b f" "r s"; gap: 4px;
+  }
+  body.focus #playBtn { grid-area: p; margin: 0 0 4px; }
+  body.focus #backBtn { grid-area: b; }
+  body.focus #fwdBtn { grid-area: f; }
+  body.focus #replayBtn { grid-area: r; }
+  body.focus #stopBtn { grid-area: s; }
+  body.focus .deck > .actions { grid-column: 2; grid-row: 3; grid-template-columns: 1fr; gap: 6px; margin: 6px 0 0; }
+  body.focus .abtn { min-height: 40px; justify-content: flex-start; padding: 4px 10px; }
+  body.focus .count-box { min-width: 70px; height: 62px; }
+  body.focus .count-num { font-size: 38px; }
+  body.focus .now-title { font-size: 18px; }
+  body.focus .time .remain { font-size: 24px; }
+  body.focus .wave { height: 34px; }
+  body.focus .zoom { min-height: 100px; }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  body.focus .tbtn { min-height: 50px; }
+  body.focus .tbtn.big { width: 70px; height: 70px; }
+  body.focus .tbtn .cap { font-size: 10px; }
+  body.focus .abtn { min-height: 36px; font-size: 12px; }
+  body.focus .deck > .actions { gap: 4px; }
+  body.focus .now-color { min-height: 44px; }
+}
+.focus-btn { padding: 6px 10px; gap: 4px; }
+.focus-btn svg { width: 22px; height: 22px; }
+@media (max-width: 370px) { .focus-btn .fb-cap { display: none; } }

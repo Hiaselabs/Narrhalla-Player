@@ -37,6 +37,12 @@ Im Querformat steht die Musik-Leiste links und die Knöpfe rechts.
 - Darunter der **schmale Streifen**: das ganze Stück mit den Farben der Lieder und den Markern (Dreiecke).
   Der Rahmen zeigt, welcher Ausschnitt oben groß zu sehen ist. Antippen springt dorthin.
 - Für Auftritte: ⚙ → **Musik-Leiste sperren** – dann springt nichts, wenn man versehentlich drankommt.
+- **Fokusmodus** (Knopf „Fokus“ oben): nur noch Musik-Leiste, Zählzeit und Abspielen – groß und ohne Ablenkung,
+  der Bildschirm bleibt an. Die App dreht sich dabei ins Querformat. Wie sich die App drehen soll
+  (nur im Fokusmodus quer, immer quer, immer hochkant oder wie das Handy), stellst du unter ⚙ → **Bildschirm drehen** ein.
+  Beenden: Knopf rechts oben oder „Zurück“.
+- **Tempo 90/80/70 %**: zum Üben langsamer abspielen, die Tonhöhe bleibt gleich und das Mitzählen läuft mit.
+  Beim nächsten Start der App ist wieder 100 % eingestellt – damit beim Auftritt nichts zu langsam läuft.
 
 ## 3. Marker
 

@@ -23,6 +23,7 @@
         + Titel
         <input id="fileInput" type="file" accept="audio/*" multiple hidden>
       </label>
+      <button id="focusBtn" class="btn ghost focus-btn" title="Fokusmodus: nur Musik-Leiste und Abspielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg><span class="fb-cap">Fokus</span></button>
       <button id="settingsBtn" class="btn ghost icon" title="Einstellungen, Sichern">⚙</button>
       <button id="helpBtn" class="btn ghost icon" title="Hilfe">?</button>
     </div>
@@ -55,8 +56,10 @@
         </div>
         <div class="time">
           <div id="timeRemain" class="remain">-0:00</div>
+          <div id="speedTag" class="speed-tag" title="Langsamer abspielen ist an" hidden>80 %</div>
           <div class="elapsed"><span id="timeCur">0:00</span> / <span id="timeDur">0:00</span></div>
         </div>
+        <button id="focusExit" class="focus-exit" title="Fokusmodus beenden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg></button>
       </div>
 
       <!-- Die große Musik-Leiste: mit dem Finger schieben, tippen = springen -->
@@ -91,6 +94,16 @@
           <button data-v="click">Klick</button>
         </div>
         <label class="vol" title="Lautstärke Mitzählen">🔉 <input id="countVol" type="range" min="0" max="1.5" step="0.05"></label>
+      </div>
+
+      <div class="count-row speed-row">
+        <span class="label" title="Langsamer abspielen zum Üben – die Tonhöhe bleibt gleich">Tempo</span>
+        <div id="speedSeg" class="seg">
+          <button data-v="1">100 %</button>
+          <button data-v="0.9">90 %</button>
+          <button data-v="0.8">80 %</button>
+          <button data-v="0.7">70 %</button>
+        </div>
       </div>
 
       <div class="markers">
@@ -336,6 +349,14 @@
           <small class="sub">aus: springt nur hin und wartet auf ▶</small></span></label>
         <label class="field row"><input id="setJumpEight" type="checkbox"><span>Vor/Zurück um einen Achter
           <small class="sub">aus: um 5 Sekunden</small></span></label>
+        <label class="field">Bildschirm drehen
+          <select id="setOrient" class="sel">
+            <option value="focus">Im Fokusmodus quer, sonst wie das Handy (Standard)</option>
+            <option value="auto">Immer wie das Handy gedreht ist</option>
+            <option value="landscape">Immer quer</option>
+            <option value="portrait">Immer hochkant</option>
+          </select></label>
+        <p class="sub">Fokusmodus (Knopf oben neben ⚙): nur Musik-Leiste und Abspielen, der Bildschirm bleibt dabei an.</p>
         <label class="field row"><input id="setWaveLock" type="checkbox"><span>Musik-Leiste sperren (für Auftritte)
           <small class="sub">verhindert versehentliches Springen beim Antippen</small></span></label>
       </div>
@@ -426,6 +447,8 @@
         <p><b>Abspielen:</b> Der große Knopf ist Abspielen/Pause, „Stopp“ springt an den Anfang zurück. „Sanft stoppen“ macht die Musik in 3 Sekunden leiser und hält dann an.</p>
         <p><b>Musik-Leiste:</b> Die große Wellenform mit dem Finger nach links/rechts schieben – wie eine Platte. Antippen springt an die Stelle. Die Zahlen oben sind die Zählzeiten 1–8. Der schmale Streifen darunter zeigt das ganze Stück.</p>
         <p><b>Startpunkt (runder Griff „S“ oben):</b> Den Griff an die Stelle ziehen, ab der ihr üben wollt – er rastet auf der Zählzeit ein. „Zum Start“ springt jederzeit dorthin und spielt ab, auch „Stopp“ springt dorthin zurück. Zweimal auf den Griff tippen setzt ihn wieder an den Anfang. Im schmalen Streifen darunter lässt er sich schnell durchs ganze Stück ziehen.</p>
+        <p><b>Fokusmodus</b> (Knopf oben neben ⚙): Nur noch Musik-Leiste, Zählzeit und Abspielen – groß, ohne Ablenkung, der Bildschirm bleibt an. Die App dreht sich dabei ins Querformat (änderbar unter ⚙ → „Bildschirm drehen“). Beenden mit dem Knopf rechts oben oder „Zurück“.</p>
+        <p><b>Langsamer üben:</b> „Tempo“ unter den Knöpfen auf 90, 80 oder 70 % – die Tonhöhe bleibt gleich, das Mitzählen läuft mit. Beim nächsten App-Start ist wieder 100 %.</p>
         <p><b>Nochmal:</b> „Zum Start“ (bzw. „Von vorn“) oder „Ab Marker“ (ab dem letzten Marker vor der aktuellen Stelle).</p>
         <p><b>Marker:</b> „+ Marker hier“ setzt einen Marker an der aktuellen Stelle. Den farbigen Marker antippen startet genau dort. ✎ daneben: Name, Farbe, löschen.</p>
         <p><b>Mitzählen:</b> Stimme oder Klick zählt 1–8 mit. Stimmt die 1 nicht: „Bearbeiten“ → an die richtige Stelle schieben → „Hier ist die 1“.</p>
@@ -439,12 +462,12 @@
           <tr><td><kbd>Leertaste</kbd></td><td>Abspielen / Pause</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>Stopp</td></tr>
           <tr><td><kbd>R</kbd> / <kbd>Shift</kbd>+<kbd>R</kbd></td><td>Von vorn / ab Marker</td></tr>
-          <tr><td><kbd>L</kbd></td><td>Voriger Titel nochmal</td></tr>
           <tr><td><kbd>M</kbd></td><td>Marker setzen</td></tr>
           <tr><td><kbd>1</kbd>…<kbd>9</kbd></td><td>Marker 1–9 antippen</td></tr>
           <tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>Zurück / vor</td></tr>
           <tr><td><kbd>↑</kbd> / <kbd>↓</kbd> / <kbd>Enter</kbd></td><td>Titel wählen / abspielen</td></tr>
-          <tr><td><kbd>F</kbd> / <kbd>O</kbd></td><td>Ausblenden / Schleife</td></tr>
+          <tr><td><kbd>F</kbd></td><td>Sanft stoppen</td></tr>
+          <tr><td><kbd>V</kbd></td><td>Fokusmodus an/aus</td></tr>
           <tr><td><kbd>C</kbd></td><td>Mitzählen umschalten</td></tr>
           <tr><td><kbd>Strg</kbd>+<kbd>Z</kbd></td><td>Rückgängig</td></tr>
         </table>
