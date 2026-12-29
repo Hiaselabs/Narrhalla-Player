@@ -6,7 +6,7 @@
 
 const $ = (id) => document.getElementById(id);
 const STATE_KEY = 'narrhalla.state.v1';
-const APP_VERSION = '0.10.1';
+const APP_VERSION = '0.11.0';
 const PEAK_COUNT = 600;   // Punkte der Übersichts-Wellenform
 const HI_RATE = 100;      // Punkte pro Sekunde der Detail-Wellenform
 const PALETTE = [
@@ -46,6 +46,8 @@ const DEFAULT_SETTINGS = {
   keepAlive: true,      // Bluetooth wach halten
   keepLevel: 'low',
   screenOn: false,
+  orientation: 'focus', // focus (quer im Fokusmodus) | auto | landscape | portrait
+  focus: false,         // Fokusmodus beim nächsten Start wieder an
 };
 
 const state = {
@@ -65,6 +67,8 @@ let selectedId = null;
 let lastPlayedId = null;
 let filterGroup = null;   // null = alle, '' = ohne Gruppe
 let loop = false;
+let focusOn = false;   // Fokusmodus
+let speed = 1;        // Wiedergabe-Tempo (langsamer üben), nach jedem Start wieder 100 %
 let fading = null;
 const urlCache = new Map();
 const hiCache = new Map();   // id -> Uint8Array
@@ -340,7 +344,7 @@ async function keepAliveNative(on) {
 }
 
 async function updateScreenOn() {
-  const on = state.settings.screenOn;
+  const on = !!(state.settings.screenOn || focusOn);
   if (isNative()) {
     try { await native('screenOn', { on }); } catch (e) { /* ältere App */ }
     return;
@@ -1096,6 +1100,7 @@ async function load(id, autoplay = true, at = null) {
       audio.addEventListener('error', res, { once: true });
     });
     if (my !== loadToken) return;
+    audio.playbackRate = speed;
     ensureDetail(t);
   }
   audio.currentTime = at ?? cueIn(t);
@@ -2569,6 +2574,7 @@ function openSettings() {
   $('setKeepAlive').checked = s.keepAlive;
   $('setKeepLevel').value = s.keepLevel;
   $('setScreenOn').checked = s.screenOn;
+  $('setOrient').value = s.orientation;
   $('iosHint').hidden = !isIOS;
   $('appVersion').textContent = upd.version ? `${upd.version} (Oberfläche ${APP_VERSION})` : APP_VERSION;
   renderUpdate();
@@ -3237,7 +3243,7 @@ $('addGroupBtn').onclick = () => openGroupDialog(null);
 // Titel oben antippen = anderen Titel wählen
 const isPhone = () => matchMedia('(max-width: 1000px)').matches;
 function openLibrary() {
-  if (!isPhone()) { $('search').focus(); return; }
+  if (!isPhone()) { if (focusOn) setFocus(false); $('search').focus(); return; }
   document.body.classList.add('lib-open');
   history.pushState({ lib: true }, '');
   document.querySelector('.track-list li.playing')?.scrollIntoView({ block: 'center' });
@@ -3247,7 +3253,10 @@ function closeLibrary(fromHistory = false) {
   document.body.classList.remove('lib-open');
   if (!fromHistory && history.state?.lib) history.back();
 }
-window.addEventListener('popstate', () => closeLibrary(true));
+window.addEventListener('popstate', () => {
+  closeLibrary(true);
+  if (focusOn && !history.state?.focus) setFocus(false, true);
+});
 $('nowTitleBtn').onclick = openLibrary;
 $('libClose').onclick = () => closeLibrary();
 $('libFileInput').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
@@ -3307,6 +3316,78 @@ function setCountMode(v) {
 $('setKeepAlive').onchange = (e) => { state.settings.keepAlive = e.target.checked; save(); keepAliveTouch(); checkWarnings(); };
 $('setKeepLevel').onchange = (e) => { state.settings.keepLevel = e.target.value; save(); updateKeepAlive(); };
 $('setScreenOn').onchange = (e) => { state.settings.screenOn = e.target.checked; save(); updateScreenOn(); };
+$('setOrient').onchange = (e) => { state.settings.orientation = e.target.value; save(); applyOrientation(); };
+$('focusBtn').onclick = () => setFocus(true);
+$('focusExit').onclick = () => setFocus(false);
+$('speedSeg').onclick = (e) => { if (e.target.dataset.v) setSpeed(+e.target.dataset.v); };
+
+/* ---------- Fokusmodus: nur Musik-Leiste und Abspielen, wie früher bei Lexis ---------- */
+function setFocus(on, fromHistory = false) {
+  if (on && !current()) { toast('Erst einen Titel wählen'); on = false; }
+  if (on === focusOn) return;
+  focusOn = on;
+  document.body.classList.toggle('focus', on);
+  state.settings.focus = on;
+  save();
+  if (on) {
+    $('editDetails').open = false;
+    window.scrollTo(0, 0);
+    // Browser-Zurück beendet den Fokusmodus
+    if (!history.state?.focus) history.pushState({ focus: true }, '');
+    // Im Browser am Handy: Vollbild, damit sich die Seite drehen lässt
+    if (!isNative() && isTouch && !document.fullscreenElement && state.settings.orientation !== 'auto') {
+      document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.then(applyOrientation).catch(() => {});
+    }
+  } else {
+    if (!fromHistory && history.state?.focus) history.back();
+    if (!isNative() && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }
+  $('miniBar').hidden = true;
+  document.body.classList.remove('has-mini');
+  applyOrientation();
+  applyFocusNative();
+  updateScreenOn();
+  requestAnimationFrame(() => { draw(); renderNow(); });
+}
+
+// Android: Statusleiste und Navigationsleiste im Fokusmodus ausblenden (Wischen vom Rand holt sie kurz zurück)
+function applyFocusNative() {
+  if (isNative()) native('immersive', { on: focusOn }).catch(() => {});
+}
+
+function wantedOrientation() {
+  const o = state.settings.orientation || 'focus';
+  if (o === 'focus') return focusOn ? 'landscape' : 'auto';
+  return o;
+}
+async function applyOrientation() {
+  const mode = wantedOrientation();
+  if (isNative()) {
+    try { await native('orientation', { mode }); } catch (e) { /* ältere App */ }
+    return;
+  }
+  // Browser: klappt nur als installierte App oder im Vollbild
+  try {
+    if (mode === 'auto') screen.orientation?.unlock?.();
+    else await screen.orientation?.lock?.(mode);
+  } catch (e) { /* nicht möglich – dann eben von Hand drehen */ }
+}
+
+/* ---------- Langsamer üben ---------- */
+function setSpeed(v) {
+  speed = clamp(v || 1, 0.5, 1);
+  audio.defaultPlaybackRate = speed;
+  audio.playbackRate = speed;
+  try { audio.preservesPitch = true; } catch (e) { /* alt */ }
+  resetCountSchedule();
+  renderSpeed();
+  toast(speed === 1 ? 'Normales Tempo' : `Langsamer üben: ${Math.round(speed * 100)} % – die Tonhöhe bleibt gleich`);
+}
+function renderSpeed() {
+  for (const b of $('speedSeg').children) b.classList.toggle('on', +b.dataset.v === speed);
+  $('speedTag').hidden = speed === 1;
+  $('speedTag').textContent = `${Math.round(speed * 100)} %`;
+}
 $('batteryBtn').onclick = async () => {
   try { await native('openBatterySettings'); } catch (e) { toast('Einstellungen → Apps → Narrhalla Player → Akku → „Nicht eingeschränkt“', 6000); }
 };
@@ -3322,7 +3403,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (audioCtx) ctx();
   if (keepActive() && keepEl?.paused) keepEl.play().catch(() => {});
-  if (state.settings.screenOn) updateScreenOn();
+  if (state.settings.screenOn || focusOn) updateScreenOn();
+  if (focusOn) applyFocusNative();
   checkWarnings();
 });
 window.addEventListener('pagehide', saveNow);
@@ -3344,6 +3426,7 @@ if (isNative()) {
     const open = [...document.querySelectorAll('dialog[open]')];
     if (open.length) { open[open.length - 1].close(); return; }
     if (document.body.classList.contains('lib-open')) { closeLibrary(); return; }
+    if (focusOn) { setFocus(false); return; }
     if ($('editDetails').open) { $('editDetails').open = false; window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (Date.now() - lastBack < 2500) {
       window.Capacitor.nativePromise('App', 'minimizeApp', {}).catch(() => {});
@@ -3377,11 +3460,6 @@ $('snapSeg').onclick = (e) => {
   renderTempo();
 };
 
-function toggleLoop() {
-  loop = !loop;
-  toast(loop ? 'Schleife an: der Titel wiederholt sich' : 'Schleife aus');
-}
-
 $('volume').oninput = (e) => {
   state.volume = +e.target.value;
   if (!fading) setVol(state.volume);
@@ -3410,10 +3488,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') { toggle(); handled(); }
   else if (k === 'escape') stop();
   else if (k === 'r') e.shiftKey ? replayFromMarker() : replay();
-  else if (k === 'l') replayLast();
   else if (k === 'm') addMarker();
   else if (k === 'f') fadeOut();
-  else if (k === 'o') e.shiftKey ? setCue('out') : toggleLoop();
+  else if (k === 'o' && e.shiftKey) setCue('out');
+  else if (k === 'v') setFocus(!focusOn);
   else if (k === 'i') setCue('in');
   else if (k === 't') tapTempo();
   else if (k === 'z') setOne();
@@ -3500,7 +3578,9 @@ function migrateTrack(t, src = t) {
   renderVoiceSelects();
   if (state.settings.countMode === 'voice') loadCountSounds().catch(() => {});
   renderAll();
-  if (state.tracks.length) load(state.tracks[0].id, false);
+  renderSpeed();
+  if (state.tracks.length) load(state.tracks[0].id, false).then(() => { if (state.settings.focus && current()) setFocus(true, false); });
+  applyOrientation();
   requestAnimationFrame(frame);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !isNative()) {
     navigator.serviceWorker.register('sw.js').then((reg) => {
