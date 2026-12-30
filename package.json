@@ -18,6 +18,6 @@
     "@capacitor/share": "^7.0.4"
   },
   "overrides": {
-    "tar": "^8.2.1"
+    "tar": "^8.2.3"
   }
 }
